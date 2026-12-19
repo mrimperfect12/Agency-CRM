@@ -24,3 +24,5 @@ supabase/.branches/
 !.env.example
 
 supabase/migrations_bundle*.sql
+
+dist/stats.html
