@@ -343,3 +343,7 @@ Rules:
 | Rate limiting of public RPC | Low | Add in Phase 12; proposal RPC is read-mostly and token-gated. |
 | MFA not enabled | Medium | Optional TOTP for admin in Phase 13; strong password policy now. |
 | Audit log not tamper-proof at DB owner level | Low | Append-only policy for app users; DB owner can still edit. Accepted. |
+
+## Password policy
+- Supabase Auth enforces minimum 10 characters with upper, lower, and digit classes.
+- The app validates new passwords with the shared zod schema in src/lib/validation.ts.
