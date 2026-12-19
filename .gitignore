@@ -14,3 +14,11 @@ coverage
 .idea
 .vscode/*
 !.vscode/extensions.json
+
+supabase/.temp/
+supabase/.branches/
+.vercel/
+*.pem
+*.key
+.env*.local
+!.env.example
