@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Bar,
@@ -29,6 +30,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { UserAvatar } from '@/components/shared/user-avatar'
 import { Progress } from '@/components/ui/progress'
+import { Button } from '@/components/ui/button'
+import { SalesGoalDialog } from './SalesGoalDialog'
 
 const TONE_FILL: Record<string, string> = {
   info: 'var(--info)',
@@ -42,16 +45,31 @@ const TONE_FILL: Record<string, string> = {
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export function SalesDashboardPage() {
+  const [goalTarget, setGoalTarget] = useState(() => {
+    const stored = localStorage.getItem('sales-goal-target')
+    return stored ? Number(stored) : 0
+  })
+  const [goalOpen, setGoalOpen] = useState(false)
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['sales-dashboard'],
     queryFn: salesDashboardApi.get,
   })
+
+  const dashboard = data
+    ? { ...data, goal: { ...data.goal, target: goalTarget, percent: goalTarget > 0 ? (data.goal.achieved / goalTarget) * 100 : 0 } }
+    : undefined
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Sales Dashboard"
         description="Revenue against target, pipeline health, and team performance at a glance."
+        actions={
+          <Button variant="outline" onClick={() => setGoalOpen(true)}>
+            <Target aria-hidden="true" />
+            Set goal
+          </Button>
+        }
       />
 
       {isPending && (
@@ -71,39 +89,39 @@ export function SalesDashboardPage() {
         <ErrorState description="The sales dashboard could not be loaded." onRetry={() => refetch()} />
       )}
 
-      {data && (
+      {dashboard && (
         <>
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Sales metrics">
             <MetricCard
               label="Pipeline value"
-              value={formatCurrency(data.pipelineValue.value, { compact: true })}
+              value={formatCurrency(dashboard.pipelineValue.value, { compact: true })}
               icon={Kanban}
-              delta={data.pipelineValue.delta}
-              trend={data.pipelineValue.trend}
+              delta={dashboard.pipelineValue.delta}
+              trend={dashboard.pipelineValue.trend}
             />
             <MetricCard
               label="Won this quarter"
-              value={formatCurrency(data.wonThisMonth.value, { compact: true })}
+              value={formatCurrency(dashboard.wonThisMonth.value, { compact: true })}
               icon={TrendingUp}
-              delta={data.wonThisMonth.delta}
-              trend={data.wonThisMonth.trend}
+              delta={dashboard.wonThisMonth.delta}
+              trend={dashboard.wonThisMonth.trend}
               trendTone="success"
             />
             <MetricCard
               label="Win rate"
-              value={formatPercent(data.winRate.value)}
+              value={formatPercent(dashboard.winRate.value)}
               icon={Target}
-              delta={data.winRate.delta}
+              delta={dashboard.winRate.delta}
               deltaLabel="points vs last month"
-              trend={data.winRate.trend}
+              trend={dashboard.winRate.trend}
               trendTone="success"
             />
             <MetricCard
               label="Average deal size"
-              value={formatCurrency(data.avgDealSize.value)}
+              value={formatCurrency(dashboard.avgDealSize.value)}
               icon={Scale}
-              delta={data.avgDealSize.delta}
-              trend={data.avgDealSize.trend}
+              delta={dashboard.avgDealSize.delta}
+              trend={dashboard.avgDealSize.trend}
             />
           </section>
 
@@ -120,7 +138,7 @@ export function SalesDashboardPage() {
                 ]}
               />
               <ResponsiveContainer width="100%" height={268}>
-                <ComposedChart data={data.revenueVsTarget} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
+                <ComposedChart data={dashboard.revenueVsTarget} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
                   <XAxis
                     dataKey="month"
@@ -157,7 +175,7 @@ export function SalesDashboardPage() {
             <ChartCard
               className="lg:col-span-5"
               title="Quarterly revenue goal"
-              description={`${formatCurrency(data.goal.achieved)} of ${formatCurrency(data.goal.target)}`}
+              description={`${formatCurrency(dashboard.goal.achieved)} of ${formatCurrency(dashboard.goal.target)}`}
             >
               <div className="relative mx-auto h-[210px] w-full max-w-[300px]">
                 <ResponsiveContainer width="100%" height="100%">
@@ -169,7 +187,7 @@ export function SalesDashboardPage() {
                     barSize={16}
                     startAngle={210}
                     endAngle={-30}
-                    data={[{ name: 'Goal', value: Math.min(100, data.goal.percent), fill: 'var(--chart-1)' }]}
+                    data={[{ name: 'Goal', value: Math.min(100, dashboard.goal.percent), fill: 'var(--chart-1)' }]}
                   >
                     <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
                     <RadialBar dataKey="value" background={{ fill: 'var(--muted)' }} cornerRadius={10} />
@@ -177,7 +195,7 @@ export function SalesDashboardPage() {
                 </ResponsiveContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pt-4">
                   <span className="text-3xl font-semibold tracking-tight tabular-nums">
-                    {formatPercent(data.goal.percent)}
+                    {formatPercent(dashboard.goal.percent)}
                   </span>
                   <span className="mt-0.5 text-xs text-muted-foreground">of quarterly goal</span>
                 </div>
@@ -185,11 +203,11 @@ export function SalesDashboardPage() {
               <dl className="mt-2 grid grid-cols-2 gap-3 text-center">
                 <div className="glass-subtle rounded-xl px-3 py-2.5">
                   <dt className="text-[11px] text-muted-foreground">Achieved</dt>
-                  <dd className="mt-0.5 text-sm font-semibold tabular-nums">{formatCurrency(data.goal.achieved, { compact: true })}</dd>
+                  <dd className="mt-0.5 text-sm font-semibold tabular-nums">{formatCurrency(dashboard.goal.achieved, { compact: true })}</dd>
                 </div>
                 <div className="glass-subtle rounded-xl px-3 py-2.5">
                   <dt className="text-[11px] text-muted-foreground">Target</dt>
-                  <dd className="mt-0.5 text-sm font-semibold tabular-nums">{formatCurrency(data.goal.target, { compact: true })}</dd>
+                  <dd className="mt-0.5 text-sm font-semibold tabular-nums">{formatCurrency(dashboard.goal.target, { compact: true })}</dd>
                 </div>
               </dl>
             </ChartCard>
@@ -203,7 +221,7 @@ export function SalesDashboardPage() {
             >
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart
-                  data={data.stageBreakdown}
+                  data={dashboard.stageBreakdown}
                   layout="vertical"
                   margin={{ top: 0, right: 12, left: 0, bottom: 0 }}
                 >
@@ -228,7 +246,7 @@ export function SalesDashboardPage() {
                     cursor={{ fill: 'color-mix(in srgb, var(--primary) 8%, transparent)' }}
                   />
                   <Bar animationDuration={650} dataKey="value" name="Pipeline value" radius={[0, 6, 6, 0]} barSize={18}>
-                    {data.stageBreakdown.map((entry) => (
+                    {dashboard.stageBreakdown.map((entry) => (
                       <Cell key={entry.stage} fill={TONE_FILL[entry.tone] ?? 'var(--chart-1)'} />
                     ))}
                   </Bar>
@@ -242,7 +260,7 @@ export function SalesDashboardPage() {
               description="Closed won this quarter"
             >
               <div className="space-y-3.5">
-                {data.leaderboard.map((member, index) => {
+                {dashboard.leaderboard.map((member, index) => {
                   const percent = Math.min(100, (member.won / member.target) * 100)
                   return (
                     <div key={member.name} className="flex items-start gap-3">
@@ -286,7 +304,7 @@ export function SalesDashboardPage() {
                   <div className="grid flex-1 grid-cols-12 gap-1" aria-hidden="true">
                     {DAY_LABELS.map((day, dayIndex) =>
                       Array.from({ length: 12 }).map((_, weekIndex) => {
-                        const level = data.heatmap[dayIndex]?.[weekIndex] ?? 0
+                        const level = dashboard.heatmap[dayIndex]?.[weekIndex] ?? 0
                         return (
                           <span
                             key={`${day}-${weekIndex}`}
@@ -320,11 +338,11 @@ export function SalesDashboardPage() {
             title="Deals closing soon"
             description="Open deals with an expected close date in the next 14 days"
           >
-            {data.closingSoon.length === 0 ? (
+            {dashboard.closingSoon.length === 0 ? (
               <EmptyState title="No deals closing soon" description="Deals with a close date in the next 14 days appear here." className="py-8" />
             ) : (
               <div className="divide-y divide-border/60">
-                {data.closingSoon.map((deal) => (
+                {dashboard.closingSoon.map((deal) => (
                   <div key={deal.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-foreground">{deal.title}</p>
@@ -346,6 +364,16 @@ export function SalesDashboardPage() {
           </ChartCard>
         </>
       )}
+
+      <SalesGoalDialog
+        open={goalOpen}
+        onOpenChange={setGoalOpen}
+        current={goalTarget}
+        onSave={(target) => {
+          setGoalTarget(target)
+          localStorage.setItem('sales-goal-target', String(target))
+        }}
+      />
     </div>
   )
 }

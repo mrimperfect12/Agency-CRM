@@ -70,6 +70,17 @@ export const clientSchema = z.object({
 })
 export type ClientFormValues = z.infer<typeof clientSchema>
 
+export const proposalSchema = z.object({
+  title: z.string().trim().min(2, 'Title is required.').max(200, 'Title is too long.'),
+  clientId: z.string().min(1, 'Select a client.'),
+  validUntil: z.string().optional().or(z.literal('')),
+  notes: notesField(1000),
+  itemDescription: z.string().trim().min(1, 'Item description is required.').max(400, 'Description is too long.'),
+  itemQty: z.number({ message: 'Enter a number.' }).positive('Quantity must be greater than 0.'),
+  itemUnitPrice: z.number({ message: 'Enter a number.' }).min(0, 'Price cannot be negative.'),
+})
+export type ProposalFormValues = z.infer<typeof proposalSchema>
+
 export const taskSchema = z.object({
   title: z.string().trim().min(3, 'Title must be at least 3 characters.').max(120, 'Title is too long.'),
   project: z.string().trim().min(1, 'Select a project.'),

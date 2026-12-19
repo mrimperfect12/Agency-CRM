@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { startOfDay } from 'date-fns'
-import { ChevronDown, CircleDot, Sparkles } from 'lucide-react'
+import { ChevronDown, Sparkles } from 'lucide-react'
 import { navGroups, type NavItem } from '@/config/nav'
 import { permissionForPath, canAccessRoute } from '@/config/route-permissions'
 import { PREVIEW_ORG } from '@/config/site'
@@ -178,29 +178,6 @@ export function SidebarContent({ collapsed = false, onNavigate }: SidebarContent
         })}
       </nav>
 
-      <div className={cn('shrink-0 border-t border-border/60 px-3 py-3', collapsed && 'px-2')}>
-        {collapsed ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div className="mx-auto grid size-9 cursor-default place-items-center rounded-xl bg-warning/10 text-warning">
-                <CircleDot className="size-4" aria-hidden="true" />
-                <span className="sr-only">Preview data. Changes reset on reload.</span>
-              </div>
-            </TooltipTrigger>
-            <TooltipContent side="right">Preview data. Changes reset on reload.</TooltipContent>
-          </Tooltip>
-        ) : (
-          <div className="rounded-xl border border-border/60 bg-card/50 px-3 py-2">
-            <p className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
-              <CircleDot className="size-3 text-warning" aria-hidden="true" />
-              Preview data
-            </p>
-            <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-              Sample data for this preview. Changes reset on reload.
-            </p>
-          </div>
-        )}
-      </div>
     </div>
   )
 }

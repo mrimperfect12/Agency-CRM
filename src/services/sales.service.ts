@@ -221,6 +221,15 @@ export const pipelineApi = {
   },
 }
 
+export interface ProposalInput {
+  title: string
+  clientId?: string
+  leadId?: string
+  validUntil?: string
+  notes?: string
+  items: { description: string; qty: number; unitPrice: number }[]
+}
+
 export const proposalsApi = {
   async list(): Promise<Proposal[]> {
     if (isSupabaseConfigured) {
@@ -262,6 +271,66 @@ export const proposalsApi = {
       }
     }
     return respond([])
+  },
+
+  async create(input: ProposalInput): Promise<Proposal> {
+    if (isSupabaseConfigured) {
+      const orgId = getCurrentOrgId()
+      const memberId = getCurrentMemberId()
+      if (orgId) {
+        const supabase = requireSupabase()
+        const { data: row, error } = await supabase
+          .from('proposals')
+          .insert({
+            organization_id: orgId,
+            title: input.title,
+            client_id: input.clientId ?? null,
+            lead_id: input.leadId ?? null,
+            status: 'draft',
+            issue_date: new Date().toISOString().slice(0, 10),
+            valid_until: input.validUntil || null,
+            notes: input.notes || null,
+            created_by: memberId ?? null,
+          } as never)
+          .select('*, clients(name)')
+          .single()
+        if (error) throw error
+        const proposalRow = row as Record<string, unknown>
+        if (input.items.length > 0) {
+          const { error: itemsError } = await supabase
+            .from('proposal_items')
+            .insert(
+              input.items.map((item, index) => ({
+                organization_id: orgId,
+                proposal_id: String(proposalRow.id),
+                description: item.description,
+                quantity: item.qty,
+                unit_price: item.unitPrice,
+                position: index,
+              })) as never,
+            )
+          if (itemsError) throw itemsError
+        }
+        return {
+          id: String(proposalRow.id),
+          number: (proposalRow.proposal_number as string) ?? '',
+          title: String(proposalRow.title),
+          client: (proposalRow.clients as { name?: string } | null)?.name ?? '',
+          value: input.items.reduce((sum, item) => sum + item.qty * item.unitPrice, 0),
+          status: String(proposalRow.status ?? 'draft') as Proposal['status'],
+          issuedAt: String(proposalRow.issue_date),
+          validUntil: proposalRow.valid_until ? String(proposalRow.valid_until) : '',
+          owner: '—',
+          notes: (proposalRow.notes as string) ?? '',
+          items: input.items.map((item) => ({
+            description: item.description,
+            qty: item.qty,
+            unitPrice: item.unitPrice,
+          })),
+        }
+      }
+    }
+    throw new Error('Supabase is not configured.')
   },
 }
 

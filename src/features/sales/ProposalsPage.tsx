@@ -5,7 +5,6 @@ import { formatDate } from '@/lib/dates'
 import { formatCurrency, formatPercent } from '@/lib/format'
 import { proposalsApi } from '@/services'
 import type { Proposal } from '@/types/models'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DataTable, type Column } from '@/components/shared/data-table'
@@ -17,6 +16,7 @@ import { PageHeader } from '@/components/shared/page-header'
 import { SearchInput } from '@/components/shared/search-input'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { UserAvatar } from '@/components/shared/user-avatar'
+import { ProposalDialog } from './ProposalDialog'
 
 type StatusFilter = 'all' | Proposal['status']
 
@@ -71,6 +71,7 @@ export function ProposalsPage() {
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<StatusFilter>('all')
   const [selected, setSelected] = useState<Proposal | null>(null)
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   const { data: proposals = [], isPending, isError, refetch } = useQuery({ queryKey: ['proposals'], queryFn: proposalsApi.list })
 
@@ -99,12 +100,11 @@ export function ProposalsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Proposals"
-        description="Quotes and offers sent to leads and clients. Accept links and editing arrive in Phase 6."
+        description="Quotes and offers sent to leads and clients."
         actions={
-          <Button variant="outline" disabled title="The proposal builder arrives in Phase 6">
+          <Button onClick={() => setDialogOpen(true)}>
             <Plus aria-hidden="true" />
             New proposal
-            <Badge tone="neutral">Phase 6</Badge>
           </Button>
         }
       />
@@ -205,13 +205,11 @@ export function ProposalsPage() {
                 <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{selected.notes}</p>
               </section>
             )}
-
-            <p className="rounded-xl border border-dashed border-border px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
-              Editing, sending, and the public accept link arrive in Phase 6.
-            </p>
           </div>
         )}
       </DetailDrawer>
+
+      <ProposalDialog open={dialogOpen} onOpenChange={setDialogOpen} />
     </div>
   )
 }
