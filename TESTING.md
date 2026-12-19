@@ -157,3 +157,6 @@ Each phase section ends with:
 ## 10. Phase 1 note
 
 Phase 1 has no app code, no database, and no build. Tests in `TEST_REPORT.md` for Phase 1 cover the deliverables: docs present, required content present, plan consistency, and repository state. No runtime test is possible in this phase.
+
+## Seed data
+Run `supabase/seed.sql` only with `app.allow_seed=on`. Use `supabase/seed_admin.sql` with `-v admin_email=...`.

@@ -462,3 +462,6 @@ Branches: `main` (production), short-lived feature branches per phase. No direct
 | Storage cost and file leaks | Medium | Private buckets, signed URLs, size limits, visibility per document. |
 | Timezone and currency bugs | Medium | Store timestamptz, format in org timezone; single currency per doc in v1; tests with non-UTC org. |
 | Free-plan Supabase pauses inactive projects | Low | Keep dev project active; production plan at launch. |
+
+## Seed data
+`supabase/seed.sql` contains reference data only and requires `app.allow_seed=on`. `supabase/seed_admin.sql` takes the admin email from the `admin_email` psql variable.
