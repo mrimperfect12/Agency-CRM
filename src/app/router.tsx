@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { AppLayout } from './layouts/app-layout'
 import { NotFoundPage } from './not-found-page'
 import { ProtectedRoute } from '@/components/auth/protected-route'
+import { ErrorBoundary } from '@/components/shared/error-boundary'
 
 const LoginPage = lazy(() => import('@/features/auth/LoginPage').then((m) => ({ default: m.LoginPage })))
 const ForgotPasswordPage = lazy(() => import('@/features/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })))
@@ -54,6 +55,7 @@ export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/app/dashboard" replace /> },
   {
     path: '/app',
+    errorElement: <ErrorBoundary />,
     element: (
       <ProtectedRoute>
         <AppLayout />

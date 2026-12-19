@@ -1,7 +1,5 @@
 /**
  * Data service entry point.
- * Phase 2: mock adapters read/write the in-memory preview store (src/mocks).
- * Later phases swap the adapter bodies for Supabase queries. Pages keep these imports.
  */
 export * from './http'
 export * from './clients.service'
