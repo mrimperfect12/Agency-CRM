@@ -1,14 +1,17 @@
--- Replace the email below with the admin user's email.
+-- Promote an existing Supabase Auth user to admin.
+-- Usage (psql):
+--   psql "$DATABASE_URL" -v admin_email='you@example.com' -f supabase/seed_admin.sql
+-- The email must already exist in auth.users (create it in Authentication -> Users first).
 do $$
 declare
-  v_email text := 'admin@example.com';
+  v_email text := :'admin_email';
   v_user_id uuid;
   v_org_id uuid;
   v_member_id uuid;
 begin
   select id into v_user_id from auth.users where email = v_email;
   if v_user_id is null then
-    raise exception 'User not found. Create the user in Authentication -> Users first.';
+    raise exception 'User not found. Create the user in Authentication -> Users first.' using errcode = 'P0001';
   end if;
 
   insert into public.organizations (name, slug)
