@@ -1,6 +1,7 @@
 import { adminClient, requireUser } from '../_shared/auth.ts';
 import { error, json } from '../_shared/responses.ts';
 import { handlePreflight } from '../_shared/cors.ts';
+import { getEnv } from '../_shared/env.ts';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -15,6 +16,12 @@ function logError(context: string, err: unknown) {
 }
 
 Deno.serve(async (req) => {
+  try {
+    getEnv('ALLOWED_ORIGIN');
+    getEnv('SITE_URL');
+  } catch {
+    return error('NOT_CONFIGURED', 'Service not configured', 500);
+  }
   const preflight = handlePreflight(req);
   if (preflight) return preflight;
 
@@ -127,7 +134,7 @@ Deno.serve(async (req) => {
   }
 
   // Invite via Supabase Auth (single call)
-  const siteUrl = Deno.env.get('SITE_URL') ?? 'http://localhost:5173';
+  const siteUrl = getEnv('SITE_URL');
   const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
     data: { full_name: safeFullName, is_portal_user: isClient },
     redirectTo: `${siteUrl}/accept-invite`,

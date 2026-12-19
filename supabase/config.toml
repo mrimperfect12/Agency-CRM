@@ -32,5 +32,8 @@ enable_signup = false
 double_confirm_changes = true
 enable_confirmations = true
 
+[functions.invite-user]
+verify_jwt = true
+
 [realtime]
 enabled = true

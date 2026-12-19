@@ -1,7 +1,7 @@
+import { getEnv } from './env.ts';
+
 export function allowedOrigin(): string {
-  const origin = Deno.env.get('ALLOWED_ORIGIN');
-  if (!origin) throw new Error('ALLOWED_ORIGIN is required');
-  return origin;
+  return getEnv('ALLOWED_ORIGIN');
 }
 
 export function corsHeaders(): Record<string, string> {
