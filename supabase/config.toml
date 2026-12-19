@@ -3,8 +3,8 @@ project_id = "agency-os"
 [api]
 enabled = true
 port = 54321
-schemas = ["public", "private", "storage", "auth"]
-extra_search_path = ["public", "extensions"]
+schemas = ["public", "storage"]
+extra_search_path = ["public"]
 
 [db]
 port = 54322
