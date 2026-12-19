@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f3f3f0" />
+    <meta name="description" content="Agency Operating System — internal panel for leads, clients, projects, finance, and team." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Agency OS — Agency Operating System</title>
+    <script>
+      (function () {
+        try {
+          var root = document.documentElement;
+          var theme = localStorage.getItem('aos-theme') || 'light';
+          var dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) root.classList.add('dark');
+          var accent = localStorage.getItem('aos-accent');
+          if (accent) root.dataset.accent = accent;
+          var frost = localStorage.getItem('aos-frost');
+          if (frost !== null) root.style.setProperty('--glass-blur', frost + 'px');
+          if (localStorage.getItem('aos-reduce-transparency') === '1') root.dataset.reducedTransparency = 'true';
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
