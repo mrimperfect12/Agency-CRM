@@ -22,3 +22,5 @@ supabase/.branches/
 *.key
 .env*.local
 !.env.example
+
+supabase/migrations_bundle*.sql
