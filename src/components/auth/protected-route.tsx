@@ -1,5 +1,5 @@
 import { Navigate, useLocation } from 'react-router-dom'
-import { useAuth } from '@/lib/auth'
+import { useAuth, isPreviewEnabled } from '@/lib/auth'
 
 export function ProtectedRoute({
   children,
@@ -15,6 +15,19 @@ export function ProtectedRoute({
     return (
       <div className="grid min-h-[40vh] place-items-center text-sm text-muted-foreground">
         Loading session…
+      </div>
+    )
+  }
+
+  if (!isConfigured && !isPreviewEnabled) {
+    return (
+      <div className="grid min-h-[60vh] place-items-center px-4">
+        <div className="surface max-w-md rounded-2xl p-8 text-center">
+          <h1 className="text-xl font-semibold text-foreground">Application is not configured</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to use this app.
+          </p>
+        </div>
       </div>
     )
   }

@@ -12,6 +12,9 @@ import { isSupabaseConfigured, requireSupabase } from '@/lib/supabase'
 import { setCurrentOrgId, setCurrentMemberId } from '@/lib/org'
 import { CURRENT_USER } from '@/config/site'
 
+export const isPreviewEnabled =
+  import.meta.env.DEV === true && import.meta.env.VITE_ENABLE_PREVIEW === 'true'
+
 export type AppRole =
   | 'admin'
   | 'manager'
@@ -73,38 +76,32 @@ const PREVIEW_PERMISSIONS = new Set<string>([
   'system.integrations.manage', 'targets.manage',
 ])
 
+function previewUser(): AuthUser {
+  return {
+    id: 'preview',
+    email: CURRENT_USER.email,
+    fullName: CURRENT_USER.name,
+    role: 'admin',
+    organizationId: null,
+    memberId: null,
+    clientId: null,
+    permissions: PREVIEW_PERMISSIONS,
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [loading, setLoading] = useState(!isSupabaseConfigured ? false : true)
-  const [session, setSession] = useState<unknown>(isSupabaseConfigured ? null : { preview: true })
-  const [user, setUser] = useState<AuthUser | null>(
-    isSupabaseConfigured
-      ? null
-      : {
-          id: 'preview',
-          email: CURRENT_USER.email,
-          fullName: CURRENT_USER.name,
-          role: 'admin',
-          organizationId: null,
-          memberId: null,
-          clientId: null,
-          permissions: PREVIEW_PERMISSIONS,
-        },
-  )
+  const previewMode = !isSupabaseConfigured && isPreviewEnabled
+  const [loading, setLoading] = useState(isSupabaseConfigured ? true : false)
+  const [session, setSession] = useState<unknown>(previewMode ? { preview: true } : null)
+  const [user, setUser] = useState<AuthUser | null>(previewMode ? previewUser() : null)
 
   const loadProfile = useCallback(async (userId: string, email: string) => {
     if (!isSupabaseConfigured) {
-      setUser({
-        id: 'preview',
-        email: CURRENT_USER.email,
-        fullName: CURRENT_USER.name,
-        role: 'admin',
-        organizationId: null,
-        memberId: null,
-        clientId: null,
-        permissions: PREVIEW_PERMISSIONS,
-      })
-      setCurrentOrgId(null)
-      setCurrentMemberId(null)
+      if (isPreviewEnabled) {
+        setUser(previewUser())
+        setCurrentOrgId(null)
+        setCurrentMemberId(null)
+      }
       return
     }
     const client = requireSupabase()
@@ -176,20 +173,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
-      // Preview mode
-      setUser({
-        id: 'preview',
-        email: CURRENT_USER.email,
-        fullName: CURRENT_USER.name,
-        role: 'admin',
-        organizationId: null,
-        memberId: null,
-        clientId: null,
-        permissions: PREVIEW_PERMISSIONS,
-      })
-      setCurrentOrgId(null)
-      setCurrentMemberId(null)
-      setSession({ preview: true })
+      if (isPreviewEnabled) {
+        setUser(previewUser())
+        setCurrentOrgId(null)
+        setCurrentMemberId(null)
+        setSession({ preview: true })
+      }
       setLoading(false)
       return
     }
