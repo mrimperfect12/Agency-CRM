@@ -136,9 +136,14 @@ Deno.serve(async (req) => {
   // Invite via Supabase Auth (single call)
   const siteUrl = getEnv('SITE_URL');
   const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
-    data: { full_name: safeFullName, is_portal_user: isClient },
+    data: { full_name: safeFullName },
     redirectTo: `${siteUrl}/accept-invite`,
   });
+  if (!inviteError && invited?.user) {
+    await admin.auth.admin.updateUserById(invited.user.id, {
+      app_metadata: { is_portal_user: isClient },
+    });
+  }
   if (inviteError || !invited?.user) {
     logError('invite-user invite failed', inviteError);
     return error('INVITE_FAILED', 'Could not send invite', 400);
@@ -158,6 +163,7 @@ Deno.serve(async (req) => {
         .insert({ organization_id: orgId, user_id: newUserId, role, status: 'invited', invited_by: member.id, invited_at: new Date().toISOString() });
       if (memberError) throw memberError;
     }
+    await admin.from('profiles').update({ is_portal_user: isClient }).eq('id', newUserId);
   } catch (e) {
     logError('invite-user link failed', e);
     await admin.auth.admin.deleteUser(newUserId).catch(() => {});
