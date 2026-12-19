@@ -4,8 +4,8 @@ import { humanizeStatus, statusTone } from './status'
 
 describe('format helpers', () => {
   it('formats currency in standard and compact forms', () => {
-    expect(formatCurrency(12500)).toBe('$12,500')
-    expect(formatCurrency(125000, { compact: true })).toBe('$125K')
+    expect(formatCurrency(12500)).toBe('₹12,500')
+    expect(formatCurrency(125000, { compact: true })).toBe('₹1.3L')
   })
 
   it('formats numbers and percents', () => {

@@ -100,7 +100,7 @@ export const servicesApi = {
     if (isSupabaseConfigured) {
       const supabase = requireSupabase()
       const { data: existing } = await supabase.from('services').select('is_active').eq('id', id).single()
-      const next = !Boolean((existing as Record<string, unknown> | null)?.is_active)
+      const next = !(existing as Record<string, unknown> | null)?.is_active
       const { data, error } = await supabase
         .from('services')
         .update({ is_active: next } as never)
