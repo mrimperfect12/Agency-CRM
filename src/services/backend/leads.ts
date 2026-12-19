@@ -1,4 +1,5 @@
 import { requireSupabase } from './client';
+import { escapeLike } from '@/lib/utils';
 import type { Database } from '@/types/database';
 
 type Lead = Database['public']['Tables']['leads']['Row'];
@@ -9,7 +10,7 @@ export async function listLeads(orgId: string, filters: { status?: string; searc
   const supabase = requireSupabase();
   let query = supabase.from('leads').select('*').eq('organization_id', orgId).order('created_at', { ascending: false });
   if (filters.status) query = query.eq('status', filters.status);
-  if (filters.search) query = query.ilike('company_name', `%${filters.search}%`);
+  if (filters.search) query = query.ilike('company_name', `%${escapeLike(filters.search)}%`);
   const { data, error } = await query;
   if (error) throw error;
   return (data ?? []) as Lead[];

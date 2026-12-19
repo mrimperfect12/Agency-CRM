@@ -13,6 +13,12 @@ export function sleep(ms: number) {
   })
 }
 
+/** Escape user input for use in PostgREST LIKE/ILIKE patterns. */
+export function escapeLike(input: string) {
+  const trimmed = input.trim().slice(0, 100)
+  return trimmed.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')
+}
+
 /** Hash a string to a stable non-negative number (for avatar colors). */
 export function hashString(value: string) {
   let hash = 0
