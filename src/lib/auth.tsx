@@ -5,6 +5,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useRef,
   type ReactNode,
 } from 'react'
 
@@ -42,6 +43,9 @@ interface AuthContextValue {
   user: AuthUser | null
   session: unknown
   isConfigured: boolean
+  authError: string | null
+  setActiveOrganization: (orgId: string) => void
+  retryProfile: () => void
   hasPermission: (permission: string) => boolean
   signIn: (email: string, password: string) => Promise<{ error?: string }>
   signOut: () => Promise<void>
@@ -94,8 +98,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(isSupabaseConfigured ? true : false)
   const [session, setSession] = useState<unknown>(previewMode ? { preview: true } : null)
   const [user, setUser] = useState<AuthUser | null>(previewMode ? previewUser() : null)
+  const [authError, setAuthError] = useState<string | null>(null)
+  const userIdRef = useRef<string | null>(null)
+  const emailRef = useRef<string>('')
 
   const loadProfile = useCallback(async (userId: string, email: string) => {
+    userIdRef.current = userId
+    emailRef.current = email
     if (!isSupabaseConfigured) {
       if (isPreviewEnabled) {
         setUser(previewUser())
@@ -104,71 +113,90 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return
     }
+    setLoading(true)
+    setAuthError(null)
     const client = requireSupabase()
-    // Profile
-    const { data: profile } = await client.from('profiles').select('*').eq('id', userId).maybeSingle()
-    // Org membership
-    const { data: member } = await client
-      .from('organization_members')
-      .select('id, organization_id, role, status')
-      .eq('user_id', userId)
-      .eq('status', 'active')
-      .maybeSingle()
+    try {
+      const { data: profile, error: profileError } = await client.from('profiles').select('*').eq('id', userId).maybeSingle()
+      if (profileError) throw profileError
 
-    let role: AppRole = 'client'
-    let organizationId: string | null = null
-    let memberId: string | null = null
-    let clientId: string | null = null
-    let permissions = new Set<string>()
-
-    if (member) {
-      role = member.role as AppRole
-      organizationId = member.organization_id
-      memberId = member.id
-      // Permissions for role
-      const { data: rolePerms } = await client
-        .from('role_permissions')
-        .select('permission_key')
-        .eq('role', role)
-      permissions = new Set((rolePerms ?? []).map((r: { permission_key: string }) => r.permission_key))
-      // Member overrides
-      const { data: overrides } = await client
-        .from('member_permissions')
-        .select('permission_key, effect')
-        .eq('member_id', memberId)
-      for (const o of overrides ?? []) {
-        if (o.effect === 'grant') permissions.add(o.permission_key)
-        if (o.effect === 'deny') permissions.delete(o.permission_key)
-      }
-    } else {
-      // Client portal user?
-      const { data: clientUser } = await client
-        .from('client_users')
-        .select('id, organization_id, client_id, status')
+      const { data: members, error: membersError } = await client
+        .from('organization_members')
+        .select('id, organization_id, role, status, created_at')
         .eq('user_id', userId)
         .eq('status', 'active')
-        .maybeSingle()
-      if (clientUser) {
-        role = 'client'
-        organizationId = clientUser.organization_id
-        clientId = clientUser.client_id
-        permissions = new Set(['client.portal'])
-      }
-    }
+        .order('created_at', { ascending: true })
+      if (membersError) throw membersError
 
-    setUser({
-      id: userId,
-      email: email || profile?.email || '',
-      fullName: profile?.full_name || email,
-      avatarUrl: profile?.avatar_url ?? undefined,
-      role,
-      organizationId,
-      memberId,
-      clientId,
-      permissions,
-    })
-    setCurrentOrgId(organizationId)
-    setCurrentMemberId(memberId)
+      let role: AppRole = 'client'
+      let organizationId: string | null = null
+      let memberId: string | null = null
+      let clientId: string | null = null
+      let permissions = new Set<string>()
+
+      const memberList = members ?? []
+      let member = memberList[0] ?? null
+      if (memberList.length > 1) {
+        const remembered = window.localStorage.getItem('aos-active-org')
+        const found = remembered ? memberList.find((m: { organization_id: string }) => m.organization_id === remembered) : null
+        if (found) member = found
+      }
+
+      if (member) {
+        role = member.role as AppRole
+        organizationId = member.organization_id
+        memberId = member.id
+        const { data: rolePerms, error: rpError } = await client
+          .from('role_permissions')
+          .select('permission_key')
+          .eq('role', role)
+        if (rpError) throw rpError
+        permissions = new Set((rolePerms ?? []).map((r: { permission_key: string }) => r.permission_key))
+        const { data: overrides, error: ovError } = await client
+          .from('member_permissions')
+          .select('permission_key, effect')
+          .eq('member_id', memberId)
+        if (ovError) throw ovError
+        for (const o of overrides ?? []) {
+          if (o.effect === 'grant') permissions.add(o.permission_key)
+          if (o.effect === 'deny') permissions.delete(o.permission_key)
+        }
+      } else {
+        const { data: clientUser, error: clientError } = await client
+          .from('client_users')
+          .select('id, organization_id, client_id, status')
+          .eq('user_id', userId)
+          .eq('status', 'active')
+          .limit(1)
+          .maybeSingle()
+        if (clientError) throw clientError
+        if (clientUser) {
+          role = 'client'
+          organizationId = clientUser.organization_id
+          clientId = clientUser.client_id
+          permissions = new Set(['client.portal'])
+        }
+      }
+
+      setUser({
+        id: userId,
+        email: email || profile?.email || '',
+        fullName: profile?.full_name || email,
+        avatarUrl: profile?.avatar_url ?? undefined,
+        role,
+        organizationId,
+        memberId,
+        clientId,
+        permissions,
+      })
+      setCurrentOrgId(organizationId)
+      setCurrentMemberId(memberId)
+      if (organizationId) window.localStorage.setItem('aos-active-org', organizationId)
+    } catch (e) {
+      setAuthError(e instanceof Error ? e.message : 'Failed to load profile.')
+    } finally {
+      setLoading(false)
+    }
   }, [])
 
   useEffect(() => {
@@ -184,29 +212,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const client = requireSupabase()
     let active = true
+    let lastUserId: string | null = null
     client.auth.getSession().then(({ data }) => {
       if (!active) return
       setSession(data.session)
-      if (data.session?.user) {
-        loadProfile(data.session.user.id, data.session.user.email ?? '').finally(() => {
-          if (active) setLoading(false)
-        })
+      const uid = data.session?.user?.id ?? null
+      lastUserId = uid
+      userIdRef.current = uid
+      if (uid) {
+        loadProfile(uid, data.session?.user?.email ?? '')
       } else {
         setLoading(false)
       }
     })
     const { data: sub } = client.auth.onAuthStateChange((_event, newSession) => {
+      if (!active) return
+      const newUserId = newSession?.user?.id ?? null
       setSession(newSession)
-      if (newSession?.user) {
-        loadProfile(newSession.user.id, newSession.user.email ?? '')
+      if (newUserId === lastUserId) {
+        return
+      }
+      lastUserId = newUserId
+      userIdRef.current = newUserId
+      if (newUserId) {
+        setTimeout(() => {
+          if (active) loadProfile(newUserId, newSession?.user?.email ?? '')
+        }, 0)
       } else {
         setUser(null)
+        setAuthError(null)
+        setLoading(false)
       }
     })
     return () => {
       active = false
       sub.subscription.unsubscribe()
     }
+  }, [loadProfile])
+
+  const setActiveOrganization = useCallback((orgId: string) => {
+    if (!isSupabaseConfigured) return
+    window.localStorage.setItem('aos-active-org', orgId)
+    const uid = userIdRef.current
+    if (uid) loadProfile(uid, emailRef.current)
+  }, [loadProfile])
+
+  const retryProfile = useCallback(() => {
+    const uid = userIdRef.current
+    if (uid) loadProfile(uid, emailRef.current)
   }, [loadProfile])
 
   const hasPermission = useCallback(
@@ -271,13 +324,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       session,
       isConfigured: isSupabaseConfigured,
+      authError,
+      setActiveOrganization,
+      retryProfile,
       hasPermission,
       signIn,
       signOut,
       requestPasswordReset,
       updatePassword,
     }),
-    [loading, user, session, hasPermission, signIn, signOut, requestPasswordReset, updatePassword],
+    [loading, user, session, authError, setActiveOrganization, retryProfile, hasPermission, signIn, signOut, requestPasswordReset, updatePassword],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

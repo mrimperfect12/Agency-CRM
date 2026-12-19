@@ -8,13 +8,31 @@ export function ProtectedRoute({
   children: React.ReactNode
   permission?: string
 }) {
-  const { loading, user, isConfigured, hasPermission } = useAuth()
+  const { loading, user, isConfigured, hasPermission, authError, retryProfile } = useAuth()
   const location = useLocation()
 
   if (loading) {
     return (
       <div className="grid min-h-[40vh] place-items-center text-sm text-muted-foreground">
         Loading session…
+      </div>
+    )
+  }
+
+  if (authError) {
+    return (
+      <div className="grid min-h-[60vh] place-items-center px-4">
+        <div className="surface max-w-md rounded-2xl p-8 text-center">
+          <h1 className="text-xl font-semibold text-foreground">Could not load your profile</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{authError}</p>
+          <button
+            type="button"
+            onClick={retryProfile}
+            className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+          >
+            Retry
+          </button>
+        </div>
       </div>
     )
   }
