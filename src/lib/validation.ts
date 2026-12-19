@@ -32,7 +32,7 @@ const dateField = (message: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, m
 const notesField = (max: number) => z.string().trim().max(max, `Keep this under ${max} characters.`)
 const amountField = (label = 'an amount') =>
   z
-    .number({ invalid_type_error: 'Enter a number.' })
+    .number({ message: 'Enter a number.' })
     .positive(`Enter ${label} more than 0.`)
     .max(100_000_000, 'Number is too large.')
 
@@ -44,10 +44,10 @@ export const leadSchema = z.object({
   company: z.string().trim().min(2, 'Company name is required.').max(80, 'Company name is too long.'),
   email,
   phone,
-  source: z.enum(LEAD_SOURCES, { errorMap: () => ({ message: 'Select a source.' }) }),
-  rating: z.enum(LEAD_RATINGS, { errorMap: () => ({ message: 'Select a rating.' }) }),
+  source: z.enum(LEAD_SOURCES, { message: 'Select a source.' }),
+  rating: z.enum(LEAD_RATINGS, { message: 'Select a rating.' }),
   estimatedValue: z
-    .number({ invalid_type_error: 'Enter a number.' })
+    .number({ message: 'Enter a number.' })
     .min(0, 'Value cannot be negative.')
     .max(10_000_000, 'Value is too large.'),
   notes: notesField(600),
@@ -64,7 +64,7 @@ export const clientSchema = z.object({
     .string()
     .trim()
     .refine((value) => value === '' || hasProtocolUrl(value), 'Enter a full URL starting with https://'),
-  status: z.enum(CLIENT_STATUSES, { errorMap: () => ({ message: 'Select a status.' }) }),
+  status: z.enum(CLIENT_STATUSES, { message: 'Select a status.' }),
   accountManager: z.string().trim().min(1, 'Select an account manager.'),
   notes: notesField(600),
 })
@@ -74,8 +74,8 @@ export const taskSchema = z.object({
   title: z.string().trim().min(3, 'Title must be at least 3 characters.').max(120, 'Title is too long.'),
   project: z.string().trim().min(1, 'Select a project.'),
   assignee: z.string().trim().min(1, 'Select an assignee.'),
-  priority: z.enum(PRIORITIES, { errorMap: () => ({ message: 'Select a priority.' }) }),
-  status: z.enum(TASK_STATUSES, { errorMap: () => ({ message: 'Select a status.' }) }),
+  priority: z.enum(PRIORITIES, { message: 'Select a priority.' }),
+  status: z.enum(TASK_STATUSES, { message: 'Select a status.' }),
   dueDate: dateField('Pick a due date.'),
   description: notesField(600),
 })
@@ -83,9 +83,9 @@ export type TaskFormValues = z.infer<typeof taskSchema>
 
 export const followUpSchema = z.object({
   title: z.string().trim().min(3, 'Title must be at least 3 characters.').max(120, 'Title is too long.'),
-  relatedType: z.enum(['lead', 'client'], { errorMap: () => ({ message: 'Choose lead or client.' }) }),
+  relatedType: z.enum(['lead', 'client'], { message: 'Choose lead or client.' }),
   relatedName: z.string().trim().min(2, 'Add the lead or client name.').max(80, 'Name is too long.'),
-  channel: z.enum(FOLLOWUP_CHANNELS, { errorMap: () => ({ message: 'Select a channel.' }) }),
+  channel: z.enum(FOLLOWUP_CHANNELS, { message: 'Select a channel.' }),
   dueDate: dateField('Pick a due date.'),
   notes: notesField(400),
 })
@@ -97,13 +97,13 @@ export const invoiceSchema = z
     project: z.string().trim(),
     description: z.string().trim().min(3, 'Describe the work.').max(160, 'Description is too long.'),
     quantity: z
-      .number({ invalid_type_error: 'Enter a number.' })
+      .number({ message: 'Enter a number.' })
       .int('Use a whole number.')
       .min(1, 'Quantity must be 1 or more.')
       .max(1000, 'Quantity is too large.'),
     unitPrice: amountField('a unit price'),
     taxRate: z
-      .number({ invalid_type_error: 'Enter a number.' })
+      .number({ message: 'Enter a number.' })
       .min(0, 'Tax cannot be negative.')
       .max(100, 'Tax cannot be more than 100%.'),
     issueDate: dateField('Pick an issue date.'),
@@ -123,14 +123,14 @@ export type InvoiceFormValues = z.infer<typeof invoiceSchema>
 
 export const paymentSchema = z.object({
   amount: amountField('a payment'),
-  method: z.enum(PAYMENT_METHODS, { errorMap: () => ({ message: 'Select a method.' }) }),
+  method: z.enum(PAYMENT_METHODS, { message: 'Select a method.' }),
   date: dateField('Pick a payment date.'),
 })
 export type PaymentFormValues = z.infer<typeof paymentSchema>
 
 export const expenseSchema = z.object({
   merchant: z.string().trim().min(2, 'Add a description or merchant name.').max(100, 'Name is too long.'),
-  category: z.enum(EXPENSE_CATEGORIES, { errorMap: () => ({ message: 'Select a category.' }) }),
+  category: z.enum(EXPENSE_CATEGORIES, { message: 'Select a category.' }),
   amount: amountField('an amount'),
   date: dateField('Pick an expense date.'),
   client: z.string(),
@@ -140,8 +140,8 @@ export type ExpenseFormValues = z.infer<typeof expenseSchema>
 
 export const serviceSchema = z.object({
   name: z.string().trim().min(2, 'Service name is required.').max(80, 'Name is too long.'),
-  category: z.enum(SERVICE_CATEGORIES, { errorMap: () => ({ message: 'Select a category.' }) }),
-  billingType: z.enum(BILLING_TYPES, { errorMap: () => ({ message: 'Select a billing type.' }) }),
+  category: z.enum(SERVICE_CATEGORIES, { message: 'Select a category.' }),
+  billingType: z.enum(BILLING_TYPES, { message: 'Select a billing type.' }),
   price: amountField('a price'),
   description: notesField(400),
 })
@@ -150,8 +150,8 @@ export type ServiceFormValues = z.infer<typeof serviceSchema>
 export const organizationSchema = z.object({
   name: z.string().trim().min(2, 'Organization name is required.').max(80, 'Name is too long.'),
   email,
-  currency: z.enum(CURRENCIES, { errorMap: () => ({ message: 'Select a currency.' }) }),
-  timezone: z.enum(TIMEZONES, { errorMap: () => ({ message: 'Select a timezone.' }) }),
+  currency: z.enum(CURRENCIES, { message: 'Select a currency.' }),
+  timezone: z.enum(TIMEZONES, { message: 'Select a timezone.' }),
   invoicePrefix: z
     .string()
     .trim()

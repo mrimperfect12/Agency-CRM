@@ -37,7 +37,7 @@ export function AcceptInvitePage() {
       return
     }
     try {
-      await requireSupabase().rpc('accept_invitation')
+      await (requireSupabase() as any).rpc('accept_invitation')
     } catch {
       // non-fatal; membership may already be active
     }
