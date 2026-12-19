@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/lib/auth'
+import { newPasswordSchema } from '@/lib/validation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 export function ResetPasswordPage() {
-  const { updatePassword, isConfigured } = useAuth()
+  const { updatePassword, isConfigured, user } = useAuth()
   const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -17,6 +18,15 @@ export function ResetPasswordPage() {
     e.preventDefault()
     if (password !== confirm) {
       setError('Passwords do not match.')
+      return
+    }
+    const parsed = newPasswordSchema.safeParse(password)
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? 'Password is too weak.')
+      return
+    }
+    if (user?.email && password === user.email) {
+      setError('Password must not match your email address.')
       return
     }
     setError(null)
@@ -40,6 +50,7 @@ export function ResetPasswordPage() {
             <Label htmlFor="confirm">Confirm password</Label>
             <Input id="confirm" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
           </div>
+          <p className="text-xs text-muted-foreground">At least 10 characters, with upper and lower case letters and a number.</p>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <Button type="submit" className="w-full" disabled={loading || !isConfigured}>
             {loading ? 'Updating…' : 'Update password'}

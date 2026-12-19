@@ -170,3 +170,18 @@ export const profileSchema = z.object({
   phone,
 })
 export type ProfileFormValues = z.infer<typeof profileSchema>
+
+export const newPasswordSchema = z
+  .string()
+  .min(10, 'Password must be at least 10 characters.')
+  .max(72, 'Password is too long.')
+  .regex(/[a-z]/, 'Password must include a lowercase letter.')
+  .regex(/[A-Z]/, 'Password must include an uppercase letter.')
+  .regex(/[0-9]/, 'Password must include a number.')
+
+export function newPasswordSchemaWithEmail(email?: string) {
+  if (!email) return newPasswordSchema
+  return newPasswordSchema.refine((value) => value !== email, {
+    message: 'Password must not match your email address.',
+  })
+}
