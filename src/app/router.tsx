@@ -7,6 +7,7 @@ import { ProtectedRoute } from '@/components/auth/protected-route'
 const LoginPage = lazy(() => import('@/features/auth/LoginPage').then((m) => ({ default: m.LoginPage })))
 const ForgotPasswordPage = lazy(() => import('@/features/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })))
 const ResetPasswordPage = lazy(() => import('@/features/auth/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })))
+const AcceptInvitePage = lazy(() => import('@/features/auth/AcceptInvitePage').then((m) => ({ default: m.AcceptInvitePage })))
 const AccountsPage = lazy(() => import('@/features/system/AccountsPage').then((m) => ({ default: m.AccountsPage })))
 const PortalPage = lazy(() => import('@/features/portal/PortalPage').then((m) => ({ default: m.PortalPage })))
 
@@ -118,5 +119,6 @@ export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
+  { path: '/accept-invite', element: <AcceptInvitePage /> },
   { path: '*', element: <NotFoundPage /> },
 ])
