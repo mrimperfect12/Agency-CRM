@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { startOfDay } from 'date-fns'
 import { ChevronDown, CircleDot, Sparkles } from 'lucide-react'
 import { navGroups, type NavItem } from '@/config/nav'
-import { routePermissions as routePermissionMap } from '@/config/route-permissions'
+import { permissionForPath, canAccessRoute } from '@/config/route-permissions'
 import { PREVIEW_ORG } from '@/config/site'
 import { useAuth } from '@/lib/auth'
 import { followUpsApi, notificationsApi } from '@/services'
@@ -30,7 +30,7 @@ export interface SidebarContentProps {
 
 export function SidebarContent({ collapsed = false, onNavigate }: SidebarContentProps) {
   const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>(readClosedGroups)
-  const { hasPermission } = useAuth()
+  const { user, hasPermission } = useAuth()
   const { data: followUps } = useQuery({ queryKey: ['follow-ups'], queryFn: followUpsApi.list })
   const { data: notifications } = useQuery({ queryKey: ['notifications'], queryFn: notificationsApi.list })
 
@@ -57,7 +57,7 @@ export function SidebarContent({ collapsed = false, onNavigate }: SidebarContent
     })
   }
 
-  const routePermission = routePermissionMap
+  const canViewItem = (path: string) => canAccessRoute(permissionForPath(path), user?.role, hasPermission)
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -81,8 +81,7 @@ export function SidebarContent({ collapsed = false, onNavigate }: SidebarContent
       <nav aria-label="Main navigation" className="scrollbar-slim min-h-0 flex-1 overflow-y-auto px-3 pb-3">
         {navGroups
           .filter((group) => group.items.some((item) => {
-            const p = routePermission[item.to]
-            return !p || hasPermission(p)
+            return canViewItem(item.to)
           }))
           .map((group, groupIndex) => {
           const isOpen = !closedGroups[group.id]
@@ -118,10 +117,7 @@ export function SidebarContent({ collapsed = false, onNavigate }: SidebarContent
               >
                 {(collapsed || isOpen) &&
                   group.items
-                    .filter((item) => {
-                      const p = routePermission[item.to]
-                      return !p || hasPermission(p)
-                    })
+                    .filter((item) => canViewItem(item.to))
                     .map((item) => {
                     const badge = badgeFor(item)
                     const link = (

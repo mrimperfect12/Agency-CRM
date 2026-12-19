@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
+import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/lib/auth'
-import { permissionForPath } from '@/config/route-permissions'
+import { permissionForPath, canAccessRoute } from '@/config/route-permissions'
 import { cn } from '@/lib/utils'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -41,10 +41,17 @@ export function AppLayout() {
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
-  const { hasPermission } = useAuth()
-  const requiredPermission = permissionForPath(location.pathname)
-  const canViewRoute = !requiredPermission || hasPermission(requiredPermission)
+  const { user, hasPermission } = useAuth()
+  const navigate = useNavigate()
+  const access = permissionForPath(location.pathname)
+  const canViewRoute = canAccessRoute(access, user?.role, hasPermission)
   const showRail = isDesktop ? collapsed : true
+
+  useEffect(() => {
+    if (user?.role === 'client' && location.pathname !== '/app/portal') {
+      navigate('/app/portal', { replace: true })
+    }
+  }, [user, location.pathname, navigate])
 
   useEffect(() => {
     setMobileOpen(false)
