@@ -241,6 +241,10 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      accept_invitation: {
+        Args: Record<string, never>;
+        Returns: void;
+      };
       convert_lead_to_client: {
         Args: { p_lead_id: Uuid; p_client_data?: Json; p_contact_data?: Json | null };
         Returns: Uuid;

@@ -45,6 +45,25 @@ async function asUser(userId, fn, { commit = false } = {}) {
   }
 }
 
+async function asSuperWithUid(userId, fn) {
+  // Superuser connection that bypasses RLS but exposes the given identity to auth.uid().
+  const c = new Client({ host: '127.0.0.1', port: PORT, user: 'postgres', password: 'postgres', database: DB_NAME });
+  await c.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [userId]);
+    await c.query("SELECT set_config('request.jwt.claim.role', 'authenticated', true)");
+    const r = await fn(c);
+    await c.query('ROLLBACK');
+    return r;
+  } catch (e) {
+    await c.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    await c.end().catch(() => {});
+  }
+}
+
 async function superQuery(text, params) {
   const c = new Client({ host: '127.0.0.1', port: PORT, user: 'postgres', password: 'postgres', database: DB_NAME });
   await c.connect();
@@ -86,6 +105,9 @@ async function main() {
   const clientUserA1 = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
   const clientUserA2 = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
   const adminB = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+  const mgrA = '12121212-1212-1212-1212-121212121212';
+  const inviteeA = '13131313-1313-1313-1313-131313131313';
+  const inviteeB = '14141414-1414-1414-1414-141414141414';
   const clientA1 = '99999999-9999-9999-9999-999999999991';
   const clientA2 = '99999999-9999-9999-9999-999999999992';
   const clientB1 = '99999999-9999-9999-9999-999999999993';
@@ -96,14 +118,20 @@ async function main() {
     ($3,'acct@test.local','{"full_name":"Acct A"}'::jsonb),
     ($4,'clienta1@test.local','{"full_name":"Client A1","is_portal_user":true}'::jsonb),
     ($5,'clienta2@test.local','{"full_name":"Client A2","is_portal_user":true}'::jsonb),
-    ($6,'adminb@test.local','{"full_name":"Admin B"}'::jsonb)
-  `, [adminA, salesA, acctA, clientUserA1, clientUserA2, adminB]);
+    ($6,'adminb@test.local','{"full_name":"Admin B"}'::jsonb),
+    ($7,'managera@test.local','{"full_name":"Manager A"}'::jsonb),
+    ($8,'inviteea@test.local','{"full_name":"Invitee A"}'::jsonb),
+    ($9,'inviteeb@test.local','{"full_name":"Invitee B"}'::jsonb)
+  `, [adminA, salesA, acctA, clientUserA1, clientUserA2, adminB, mgrA, inviteeA, inviteeB]);
 
   await superClient.query(`insert into public.organizations (id, name, slug) values ($1,'Org A','org-a'),($2,'Org B','org-b')`, [orgA, orgB]);
 
   await superClient.query(`insert into public.organization_members (organization_id, user_id, role, status, joined_at) values
     ($1,$2,'admin','active',now()),($1,$3,'sales','active',now()),($1,$4,'accountant','active',now())`,
     [orgA, adminA, salesA, acctA]);
+  await superClient.query(`insert into public.organization_members (organization_id, user_id, role, status) values
+    ($1,$2,'manager','active'),($1,$3,'sales','invited'),($1,$4,'developer','invited')`,
+    [orgA, mgrA, inviteeA, inviteeB]);
   await superClient.query(`insert into public.organization_members (organization_id, user_id, role, status, joined_at) values
     ($1,$2,'admin','active',now())`, [orgB, adminB]);
 
@@ -134,7 +162,7 @@ async function main() {
   await superClient.query(`update public.invoices set status='sent', sent_at=now() where id=$1`, [invoiceId]);
 
   // store fixture ids globally via closure variables
-  globalThis.FIX = { orgA, orgB, adminA, salesA, acctA, clientUserA1, clientUserA2, adminB, clientA1, clientA2, clientB1, leadId, invoiceId };
+  globalThis.FIX = { orgA, orgB, adminA, salesA, acctA, clientUserA1, clientUserA2, adminB, mgrA, inviteeA, inviteeB, clientA1, clientA2, clientB1, leadId, invoiceId };
 
   await superClient.end();
 
@@ -375,6 +403,88 @@ async function main() {
       return r.rows[0].n;
     });
     assert(n2 === 0, 'client read other client file');
+  });
+
+  test('invitee accept_invitation() succeeds and status becomes active', async () => {
+    const F = globalThis.FIX;
+    await asUser(F.inviteeA, async (c) => {
+      await c.query('select public.accept_invitation()');
+    }, { commit: true });
+    const r = await superQuery('select status, role, joined_at from public.organization_members where organization_id=$1 and user_id=$2', [F.orgA, F.inviteeA]);
+    assert(r.rows.length === 1, 'member row missing');
+    eq(r.rows[0].status, 'active', 'status not active');
+    eq(r.rows[0].role, 'sales', 'role changed');
+    assert(r.rows[0].joined_at !== null, 'joined_at not set');
+  });
+
+  test('invitee changing own role or setting status suspended fails', async () => {
+    const F = globalThis.FIX;
+    // Through the authenticated role: RLS blocks the invitee from updating.
+    for (const setClause of ["role='admin'", "status='suspended'"]) {
+      let denied = false;
+      try {
+        await asUser(F.inviteeB, async (c) => {
+          const r = await c.query(`update public.organization_members set ${setClause} where organization_id=$1 and user_id=$2`, [F.orgA, F.inviteeB]);
+          if (r.rowCount === 0) denied = true;
+        });
+      } catch (e) { denied = true; }
+      assert(denied, 'invitee self-change was allowed: ' + setClause);
+    }
+    // Directly exercise the trigger guard with the invitee's identity (RLS bypassed).
+    for (const setClause of ["role='admin'", "status='suspended'"]) {
+      let denied = false;
+      try {
+        await asSuperWithUid(F.inviteeB, async (c) => {
+          await c.query(`update public.organization_members set ${setClause} where organization_id=$1 and user_id=$2`, [F.orgA, F.inviteeB]);
+        });
+      } catch (e) { denied = /SELF_CHANGE_FORBIDDEN/.test(e.message); }
+      assert(denied, 'guard did not raise SELF_CHANGE_FORBIDDEN for ' + setClause);
+    }
+    const r = await superQuery('select role, status from public.organization_members where organization_id=$1 and user_id=$2', [F.orgA, F.inviteeB]);
+    eq(r.rows[0].role, 'developer', 'role changed');
+    eq(r.rows[0].status, 'invited', 'status changed');
+  });
+
+  test('manager activating someone else invited row fails with STATUS_CHANGE_FORBIDDEN', async () => {
+    const F = globalThis.FIX;
+    let error = null;
+    try {
+      await asUser(F.mgrA, async (c) => {
+        await c.query(`update public.organization_members set status='active' where organization_id=$1 and user_id=$2`, [F.orgA, F.inviteeB]);
+      });
+    } catch (e) { error = e; }
+    assert(error, 'manager activation was allowed');
+    assert(/STATUS_CHANGE_FORBIDDEN/.test(error.message), 'expected STATUS_CHANGE_FORBIDDEN, got ' + error.message);
+    const r = await superQuery('select status from public.organization_members where organization_id=$1 and user_id=$2', [F.orgA, F.inviteeB]);
+    eq(r.rows[0].status, 'invited', 'invitee status changed');
+  });
+
+  test('sole admin cannot demote self', async () => {
+    const F = globalThis.FIX;
+    let error = null;
+    try {
+      await asUser(F.adminA, async (c) => {
+        await c.query(`update public.organization_members set role='sales' where organization_id=$1 and user_id=$2`, [F.orgA, F.adminA]);
+      });
+    } catch (e) { error = e; }
+    assert(error, 'sole admin demoted self');
+    assert(/SELF_CHANGE_FORBIDDEN|LAST_ADMIN_PROTECTED|ROLE_CHANGE_FORBIDDEN/.test(error.message), 'unexpected error: ' + error.message);
+    const r = await superQuery('select role, status from public.organization_members where organization_id=$1 and user_id=$2', [F.orgA, F.adminA]);
+    eq(r.rows[0].role, 'admin', 'admin role changed');
+    eq(r.rows[0].status, 'active', 'admin status changed');
+  });
+
+  test('manager cannot insert role admin (42501)', async () => {
+    const F = globalThis.FIX;
+    const newUser = '15151515-1515-1515-1515-151515151515';
+    await superQuery(`insert into auth.users (id, email, raw_user_meta_data) values ($1,'newadmin@test.local','{"full_name":"New User"}'::jsonb) on conflict (id) do nothing`, [newUser]);
+    let code = null;
+    try {
+      await asUser(F.mgrA, async (c) => {
+        await c.query(`insert into public.organization_members (organization_id, user_id, role, status) values ($1,$2,'admin','invited')`, [F.orgA, newUser]);
+      });
+    } catch (e) { code = e.code ?? null; }
+    assert(code === '42501', 'expected 42501, got ' + code);
   });
 
   // run
